@@ -5,6 +5,7 @@ interface Book {
   chapter: number; // index of the earmarked chapter
   time: number; // earmarked second inside that chapter
   speed?: number;
+  durations?: Record<string, number>; // seconds per file path, read once from the audio files
 }
 interface Library {
   books: Book[];

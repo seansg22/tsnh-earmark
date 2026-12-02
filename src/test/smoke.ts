@@ -25,6 +25,9 @@ void app.whenReady().then(async () => {
   await sleep(1500);
   const names = await js<string[]>(`[...document.querySelectorAll(".ch .f")].map((e) => e.textContent)`);
   check(names.join() === names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join() && names.length === files.length, `${names.length} chapters in name order (${names.slice(0, 3)}...)`);
+  await sleep(3000); // let it read the file lengths
+  const lens = (JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "library.json"), "utf8")) as Library).books[0].durations ?? {};
+  check(Object.keys(lens).length === files.length, `read ${Object.keys(lens).length} file lengths for the progress bar`);
   await js(`document.querySelectorAll(".ch")[2].click()`); // chapter 3
   await sleep(2500);
   await js(`const a = document.getElementById("audio"); a.currentTime = 42.5; a.pause()`);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Chapters } from "./components/Chapters";
 import { Dock } from "./components/Dock";
 import { Sidebar } from "./components/Sidebar";
-import { AUDIO_EXT, SPEEDS, byName, fileUrl } from "./lib";
+import { AUDIO_EXT, byName, clampSpeed, fileUrl, fmtLeft, progress } from "./lib";
 
 export default function App() {
   const [lib, setLib] = useState<Library>({ books: [] });
@@ -13,6 +13,7 @@ export default function App() {
   const audio = useRef<HTMLAudioElement>(null);
   const resume = useRef({ at: 0, play: false }); // where the next loaded chapter should start
   const lastSave = useRef(0);
+  const speedRef = useRef<(d: number) => void>(() => {}); // keyboard: ] faster, [ slower
 
   const book = lib.books.find((b) => b.id === lib.last) ?? null;
   const file = book ? book.files[book.chapter] : undefined;
@@ -72,7 +73,9 @@ export default function App() {
   const seek = (t: number) => { if (audio.current) audio.current.currentTime = t; };
   const skip = (s: number) => { const a = audio.current; if (a) a.currentTime = Math.max(0, Math.min(a.duration || 0, a.currentTime + s)); };
   const toggle = useCallback(() => { const a = audio.current; if (a?.src) { if (a.paused) void a.play(); else a.pause(); } }, []);
-  const cycleSpeed = () => { if (book) patch(book.id, { speed: SPEEDS[(SPEEDS.indexOf(book.speed ?? 1) + 1) % SPEEDS.length] }); };
+  const setSpeed = (v: number) => { if (book) patch(book.id, { speed: clampSpeed(v) }); };
+
+  useEffect(() => { speedRef.current = (d) => { if (book) patch(book.id, { speed: clampSpeed((book.speed ?? 1) + d / 10) }); }; });
 
   const addFiles = useCallback((paths: string[]) => {
     const found = paths.filter((p) => AUDIO_EXT.test(p));
@@ -88,6 +91,33 @@ export default function App() {
     });
   }, []);
 
+  // Read each file's length once (for the book progress bar). Runs again only when new files appear.
+  const bookId = book?.id, fileKey = book?.files.join("|");
+  useEffect(() => {
+    if (!bookId) return;
+    const b = lib.books.find((x) => x.id === bookId);
+    const todo = b ? b.files.filter((f) => !b.durations?.[f]) : [];
+    if (!todo.length) return;
+    let cancelled = false;
+    void (async () => {
+      const found: Record<string, number> = {};
+      for (const f of todo) {
+        const d = await new Promise<number>((resolve) => {
+          const a = new Audio();
+          a.preload = "metadata";
+          a.onloadedmetadata = () => resolve(a.duration);
+          a.onerror = () => resolve(0);
+          a.src = fileUrl(f);
+        });
+        if (cancelled) return;
+        if (d > 0 && isFinite(d)) found[f] = d;
+      }
+      setLib((l) => ({ ...l, books: l.books.map((x) => (x.id === bookId ? { ...x, durations: { ...x.durations, ...found } } : x)) }));
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookId, fileKey]);
+
   // ----- audio element -----
   useEffect(() => { if (audio.current) audio.current.playbackRate = book?.speed ?? 1; }, [book?.speed, file]);
 
@@ -99,6 +129,8 @@ export default function App() {
       if (e.code === "Space" && !(t instanceof HTMLButtonElement)) { e.preventDefault(); toggle(); }
       else if (e.code === "ArrowLeft") skip(-10);
       else if (e.code === "ArrowRight") skip(10);
+      else if (e.key === "]") speedRef.current(1);
+      else if (e.key === "[") speedRef.current(-1);
     };
     let depth = 0;
     const enter = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) { depth++; setDragging(true); } };
@@ -136,7 +168,7 @@ export default function App() {
             <header>
               <div>
                 <h1 id="title">{book.name}</h1>
-                <p id="meta">{book.files.length ? `${book.files.length} chapters` : ""}</p>
+                <p id="meta">{book.files.length ? `${book.files.length} chapters${progress(book) ? ` · ${fmtLeft(progress(book)!.left)} left` : ""}` : ""}</p>
               </div>
               <button id="add" className="ghost" onClick={() => void window.api.pick().then(addFiles)}>Add files</button>
             </header>
@@ -145,7 +177,7 @@ export default function App() {
             ) : (
               <>
                 <Chapters book={book} missing={missing} onSelect={(i) => select(i, true)} />
-                <Dock book={book} audio={audio} playing={playing} onToggle={toggle} onStep={(d) => select(book.chapter + d, true)} onSkip={skip} onSeek={seek} onSpeed={cycleSpeed} />
+                <Dock book={book} audio={audio} playing={playing} onToggle={toggle} onStep={(d) => select(book.chapter + d, true)} onSkip={skip} onSeek={seek} onSpeed={setSpeed} />
               </>
             )}
           </section>

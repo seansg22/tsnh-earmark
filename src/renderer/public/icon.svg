@@ -1,13 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112" fill="#17171a"/>
-  <path d="M150 92h150l62 62v270H150z" fill="#f1eee6"/>
-  <path d="M300 92v62h62z" fill="#cbc5b4"/>
-  <path d="M212 92v212l32-26 32 26V92z" fill="#c9a45c"/>
-  <g fill="#17171a" opacity=".78">
-    <rect x="196" y="352" width="14" height="30" rx="7"/>
-    <rect x="224" y="338" width="14" height="58" rx="7"/>
-    <rect x="252" y="324" width="14" height="86" rx="7"/>
-    <rect x="280" y="342" width="14" height="50" rx="7"/>
-    <rect x="308" y="356" width="14" height="22" rx="7"/>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a2f"/><stop offset="1" stop-color="#121214"/></linearGradient></defs>
+  <rect width="512" height="512" rx="116" fill="url(#g)"/>
+  <path d="M141 80H313L371 138V432H141Z" fill="#f3efe6"/>
+  <path d="M313 80V138H371Z" fill="#cdc6b3"/>
+  <path d="M226 80V300L256 274L286 300V80Z" fill="#d2ac62"/>
+  <g fill="#1a1a1d" opacity=".82">
+    <rect x="188" y="349" width="16" height="34" rx="8"/>
+    <rect x="218" y="333" width="16" height="66" rx="8"/>
+    <rect x="248" y="319" width="16" height="94" rx="8"/>
+    <rect x="278" y="337" width="16" height="58" rx="8"/>
+    <rect x="308" y="353" width="16" height="26" rx="8"/>
   </g>
 </svg>
