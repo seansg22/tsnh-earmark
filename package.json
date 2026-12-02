@@ -1,0 +1,33 @@
+{
+  "name": "earmark",
+  "productName": "Earmark",
+  "version": "1.0.0",
+  "description": "Earmark: a minimal audiobook player. Files become chapters and it resumes at the exact second.",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.node.json",
+    "start": "npm run build && electron .",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "npm run build && electron dist/test/smoke.js",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^20.19.43",
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^33.0.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "husky": "^9.1.7",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

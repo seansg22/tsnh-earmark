@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Audiobook</title>
+<style>
+  :root { color-scheme: light dark; font-family: -apple-system, sans-serif; }
+  body { margin: 0; display: flex; height: 100vh; }
+  aside { width: 240px; border-right: 1px solid #8884; padding: 12px; overflow: auto; }
+  main { flex: 1; display: flex; flex-direction: column; padding: 12px; min-width: 0; }
+  button { cursor: pointer; }
+  .item { padding: 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; }
+  .item:hover { background: #8882; } .item.on { background: #0a84ff33; }
+  .item .x { opacity: .4; } .item .x:hover { opacity: 1; }
+  #chapters { flex: 1; overflow: auto; margin: 8px 0; }
+  .miss { opacity: .4; text-decoration: line-through; }
+  #bar { display: flex; gap: 8px; align-items: center; }
+  #seek { flex: 1; } #now { margin: 6px 0; font-weight: 600; }
+  .row { display: flex; gap: 6px; }
+  input[type=text] { flex: 1; min-width: 0; }
+</style></head>
+<body>
+<aside>
+  <div class="row"><input type="text" id="name" placeholder="New audiobook name"><button id="create">+</button></div>
+  <div id="books" style="margin-top:10px"></div>
+</aside>
+<main>
+  <div id="empty">Create an audiobook on the left, then add files.</div>
+  <div id="view" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="row"><h2 id="title" style="flex:1;margin:0"></h2><button id="add">Add files</button></div>
+    <div id="chapters"></div>
+    <div id="now"></div>
+    <div id="bar">
+      <button id="prev">⏮</button><button id="play">▶</button><button id="next">⏭</button>
+      <span id="cur">0:00</span><input type="range" id="seek" min="0" max="1" step="0.1" value="0"><span id="dur">0:00</span>
+    </div>
+  </div>
+</main>
+<audio id="audio"></audio>
+<script src="renderer.js"></script>
+</body></html>
