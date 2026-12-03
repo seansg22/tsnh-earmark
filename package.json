@@ -2,7 +2,7 @@
   "name": "earmark",
   "productName": "Earmark",
   "version": "1.0.0",
-  "description": "Earmark: a minimal audiobook player. Files become chapters and it resumes at the exact second.",
+  "description": "Earmark: a minimal playlist player. Files become tracks and it resumes at the exact second.",
   "main": "dist/main/main.js",
   "scripts": {
     "build": "vite build && tsc -p tsconfig.node.json",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Chapters } from "./components/Chapters";
 import { Dock } from "./components/Dock";
+import { AddAudio } from "./components/AddAudio";
 import { Sidebar } from "./components/Sidebar";
 import { AUDIO_EXT, byName, clampSpeed, fileUrl, fmtLeft, progress } from "./lib";
 
@@ -65,14 +66,72 @@ export default function App() {
     if (b.id === book?.id) audio.current?.pause();
     setLib((l) => ({ ...l, last: l.last === b.id ? undefined : l.last, books: l.books.filter((x) => x.id !== b.id) }));
   };
-  const select = (i: number, play: boolean) => {
+  // Shuffle remembers which tracks were already heard this round, and the order played (for Previous).
+  const heard = useRef(new Set<string>());
+  const history = useRef<string[]>([]);
+  const select = (i: number, play: boolean, remember = true) => {
     if (!book || i < 0 || i >= book.files.length) return;
+    if (remember && file) history.current.push(file);
+    heard.current.add(book.files[i]);
     resume.current = { at: 0, play };
     patch(book.id, { chapter: i, time: 0 });
   };
+  // Which track comes next? null = end of the playlist (nothing to play).
+  const pickNext = (): number | null => {
+    if (!book) return null;
+    const n = book.files.length;
+    if (book.shuffle) {
+      const pool = () => book.files.map((_, i) => i).filter((i) => i !== book.chapter && !heard.current.has(book.files[i]));
+      let left = pool();
+      if (!left.length && book.repeat === "all") { heard.current = new Set(file ? [file] : []); left = pool(); } // new round
+      if (left.length) return left[Math.floor(Math.random() * left.length)];
+      return book.repeat === "all" && n === 1 ? 0 : null;
+    }
+    if (book.chapter + 1 < n) return book.chapter + 1;
+    return book.repeat === "all" ? 0 : null;
+  };
+  const step = (d: 1 | -1) => {
+    const a = audio.current;
+    if (!book) return;
+    if (d === 1) { const next = pickNext(); if (next !== null) select(next, true); return; }
+    if (a && a.currentTime > 3) { a.currentTime = 0; return; } // like most players: Previous first restarts the track
+    const back = history.current.pop();
+    const i = back !== undefined ? book.files.indexOf(back) : book.shuffle ? -1 : book.chapter - 1;
+    if (i >= 0) select(i, true, false); else if (a) a.currentTime = 0;
+  };
+  const toggleShuffle = () => { if (!book) return; heard.current = new Set(file ? [file] : []); patch(book.id, { shuffle: !book.shuffle }); };
+  const cycleRepeat = () => { if (book) patch(book.id, { repeat: ({ off: "all", all: "one", one: "off" } as const)[book.repeat ?? "off"] }); };
   const seek = (t: number) => { if (audio.current) audio.current.currentTime = t; };
   const skip = (s: number) => { const a = audio.current; if (a) a.currentTime = Math.max(0, Math.min(a.duration || 0, a.currentTime + s)); };
   const toggle = useCallback(() => { const a = audio.current; if (a?.src) { if (a.paused) void a.play(); else a.pause(); } }, []);
+  const renameBook = (id: string, name: string) => patch(id, { name });
+  const renameTrack = (path: string, name: string) => {
+    if (!book) return;
+    const names = { ...book.names };
+    if (name) names[path] = name; else delete names[path]; // empty name = back to the file name
+    patch(book.id, { names });
+  };
+  const reorder = (from: number, to: number) => {
+    if (!book) return;
+    const files = [...book.files];
+    files.splice(to, 0, files.splice(from, 1)[0]);
+    patch(book.id, { files, chapter: files.indexOf(book.files[book.chapter]) }); // the playing track keeps playing
+  };
+  const removeTrack = (path: string) => {
+    if (!book) return;
+    const i = book.files.indexOf(path), files = book.files.filter((f) => f !== path);
+    if (i === book.chapter) { audio.current?.pause(); resume.current = { at: 0, play: false }; patch(book.id, { files, chapter: Math.min(i, Math.max(0, files.length - 1)), time: 0 }); }
+    else patch(book.id, { files, chapter: i < book.chapter ? book.chapter - 1 : book.chapter });
+  };
+  // Move a track from the open playlist to another one (it keeps its custom name and length).
+  const moveTrack = (path: string, toId: string) => {
+    const to = lib.books.find((b) => b.id === toId);
+    if (!book || !to || to.id === book.id || !book.files.includes(path)) return;
+    const names = book.names?.[path] ? { ...to.names, [path]: book.names[path] } : to.names;
+    const durations = book.durations?.[path] ? { ...to.durations, [path]: book.durations[path] } : to.durations;
+    patch(to.id, { files: to.files.includes(path) ? to.files : [...to.files, path], names, durations });
+    removeTrack(path);
+  };
   const setSpeed = (v: number) => { if (book) patch(book.id, { speed: clampSpeed(v) }); };
 
   useEffect(() => { speedRef.current = (d) => { if (book) patch(book.id, { speed: clampSpeed((book.speed ?? 1) + d / 10) }); }; });
@@ -82,11 +141,12 @@ export default function App() {
     if (!found.length) return;
     setLib((l) => {
       const cur = l.books.find((b) => b.id === l.last);
-      const folder = found[0].split(/[\\/]/).slice(-2, -1)[0] || "New audiobook"; // no book open: name it after the folder
+      const folder = found[0].split(/[\\/]/).slice(-2, -1)[0] || "New playlist"; // no book open: name it after the folder
       const b: Book = cur ?? { id: crypto.randomUUID(), name: folder, files: [], chapter: 0, time: 0 };
       const playing = b.files[b.chapter];
-      const files = [...new Set([...b.files, ...found])].sort(byName); // natural order: file N = chapter N
-      const next = { ...b, files, chapter: playing ? Math.max(0, files.indexOf(playing)) : 0 }; // stay on the same file after re-sorting
+      const added = [...new Set(found.filter((f) => !b.files.includes(f)))].sort(byName); // new files go to the end, in name order
+      const files = [...b.files, ...added]; // the existing order (including drag-to-reorder) is kept
+      const next = { ...b, files, chapter: playing ? b.chapter : 0 };
       return { ...l, last: next.id, books: cur ? l.books.map((x) => (x.id === next.id ? next : x)) : [...l.books, next] };
     });
   }, []);
@@ -117,6 +177,16 @@ export default function App() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, fileKey]);
+
+  // Keep the sound output open. Plain <audio> restarts the audio device on every chapter change
+  // (~250 ms before sound); routing through Web Audio keeps it warm (~60 ms).
+  const output = useRef<AudioContext | null>(null);
+  useEffect(() => {
+    if (output.current || !audio.current) return;
+    const ctx = new AudioContext();
+    ctx.createMediaElementSource(audio.current).connect(ctx.destination);
+    output.current = ctx;
+  }, []);
 
   // ----- audio element -----
   useEffect(() => { if (audio.current) audio.current.playbackRate = book?.speed ?? 1; }, [book?.speed, file]);
@@ -154,13 +224,13 @@ export default function App() {
 
   return (
     <>
-      <Sidebar books={lib.books} currentId={book?.id} onOpen={open} onCreate={create} onDelete={remove} />
+      <Sidebar books={lib.books} currentId={book?.id} onOpen={open} onCreate={create} onDelete={remove} onRename={renameBook} onMoveTrack={moveTrack} />
       <main>
         {!book && (
           <section id="empty" className="center">
             <img src="./icon.svg" alt="" width={72} height={72} />
             <h1>Earmark your place.</h1>
-            <p>Name an audiobook on the left,<br />then drop your audio files here.</p>
+            <p>Name a playlist on the left,<br />then drop your audio files here.</p>
           </section>
         )}
         {book && (
@@ -168,42 +238,45 @@ export default function App() {
             <header>
               <div>
                 <h1 id="title">{book.name}</h1>
-                <p id="meta">{book.files.length ? `${book.files.length} chapters${progress(book) ? ` · ${fmtLeft(progress(book)!.left)} left` : ""}` : ""}</p>
+                <p id="meta">{book.files.length ? `${book.files.length} tracks${progress(book) ? ` · ${fmtLeft(progress(book)!.left)} left` : ""}` : ""}</p>
               </div>
-              <button id="add" className="ghost" onClick={() => void window.api.pick().then(addFiles)}>Add files</button>
+              <AddAudio bookId={book.id} primary={book.files.length === 0} onAdd={addFiles} />
             </header>
             {book.files.length === 0 ? (
-              <div id="hint" className="center"><p>Drop audio files here, or click <b>Add files</b>.<br />They become chapters in name order.</p></div>
+              <div id="hint" className="center"><p>Drop audio files here, or click <b>Add audio</b> to choose files or paste a link.<br />They become tracks in name order.</p></div>
             ) : (
               <>
-                <Chapters book={book} missing={missing} onSelect={(i) => select(i, true)} />
-                <Dock book={book} audio={audio} playing={playing} onToggle={toggle} onStep={(d) => select(book.chapter + d, true)} onSkip={skip} onSeek={seek} onSpeed={setSpeed} />
+                <Chapters book={book} missing={missing} onSelect={(i) => select(i, true)} onRename={renameTrack} onRemove={removeTrack} onReorder={reorder} others={lib.books.filter((b) => b.id !== book.id).map((b) => ({ id: b.id, name: b.name }))} onMove={moveTrack} />
+                <Dock book={book} audio={audio} playing={playing} onToggle={toggle} onStep={(d) => step(d < 0 ? -1 : 1)} onSkip={skip} onSeek={seek} onSpeed={setSpeed} onShuffle={toggleShuffle} onRepeat={cycleRepeat} />
               </>
             )}
           </section>
         )}
       </main>
 
-      <div id="dropzone" className={dragging ? "on" : ""}><p>Drop to add chapters</p></div>
+      <div id="dropzone" className={dragging ? "on" : ""}><p>Drop to add tracks</p></div>
       <audio
         id="audio"
         ref={audio}
-        preload="metadata"
+        preload="auto"
         src={file ? fileUrl(file) : undefined}
         onLoadedMetadata={(e) => {
           const a = e.currentTarget, r = resume.current;
-          a.currentTime = Math.min(r.at, a.duration || r.at);
+          if (r.at > 0) a.currentTime = Math.min(r.at, a.duration || r.at); // no seek needed when starting from 0
           if (r.play) void a.play();
           resume.current = { at: 0, play: false };
         }}
         onError={() => { if (file) setMissing((m) => new Set(m).add(file)); }}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => { void output.current?.resume(); setPlaying(true); }}
         onPause={() => { setPlaying(false); flush(); }}
         onTimeUpdate={() => { if (Date.now() - lastSave.current > 2000) { lastSave.current = Date.now(); flush(); } }}
         onEnded={() => {
-          if (!book) return;
-          if (book.chapter + 1 < book.files.length) select(book.chapter + 1, true);
-          else patch(book.id, { chapter: 0, time: 0 });
+          const a = audio.current;
+          if (!book || !a) return;
+          if (book.repeat === "one") { a.currentTime = 0; void a.play(); return; }
+          const next = pickNext();
+          if (next !== null) select(next, true);
+          else patch(book.id, { chapter: 0, time: 0 }); // reached the end: stop and go back to the start
         }}
       />
     </>

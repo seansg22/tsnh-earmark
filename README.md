@@ -2,15 +2,19 @@
 
 <img src="assets/icon.svg" width="72" align="right" alt="Earmark logo">
 
-A minimal desktop audiobook player. Make a book, drop in your audio files, and Earmark remembers exactly where you stopped.
+A minimal desktop player for playlists. Make a playlist, drop in your audio files, and Earmark remembers exactly where you stopped.
 
 ![Earmark](docs/player.png)
 
 ## What it does
 
-- **Create an audiobook** with a name.
-- **Add files** (button or drag and drop). They are sorted by file name, and file 1, 2, 3 become chapter 1, 2, 3.
-- **Pick up where you left off.** Reopen the app and it returns to the last chapter at the exact second, paused.
+- **Create a playlist** with a name.
+- **Add audio** with one button: choose files, or paste a link. You can also drag files in. They are sorted by file name, and file 1, 2, 3 become track 1, 2, 3.
+- **Pick up where you left off.** Reopen the app and it returns to the last track at the exact second, paused.
+- **Links** (video or playlist) are downloaded as audio and added as tracks. Only use links you have the right to download.
+- **Right-click** a playlist or a track to rename it. Right-click a track to move it to another playlist or remove it.
+- **Drag** tracks to reorder them, or drag a track onto another playlist in the sidebar to move it.
+- **Repeat** (off, playlist, one track) and **shuffle**.
 - Speed control, 15 second skips, and keyboard shortcuts (Space, left and right arrows).
 
 ## Run it
@@ -20,7 +24,7 @@ npm install
 npm start
 ```
 
-Needs Node 20 or newer. Your audio files are never copied; Earmark only remembers their paths.
+Needs Node 20 or newer. For the link download feature, also install the downloader: `brew install yt-dlp ffmpeg`. Your audio files are never copied; Earmark only remembers their paths.
 
 ## Built with
 

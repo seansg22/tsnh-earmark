@@ -4,6 +4,7 @@ export const clampSpeed = (v: number) => Math.min(MAX_SPEED, Math.max(MIN_SPEED,
 
 export const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export const chapterTitle = (p: string) => base(p).replace(/\.[^.]+$/, "");
+export const trackTitle = (b: Book, path: string) => b.names?.[path] || chapterTitle(path);
 export const byName = (a: string, b: string) => base(a).localeCompare(base(b), undefined, { numeric: true, sensitivity: "base" });
 // macOS/Linux paths; Windows would need drive-letter handling
 export const fileUrl = (p: string) => "file://" + p.split("/").map(encodeURIComponent).join("/");

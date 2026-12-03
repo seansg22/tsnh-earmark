@@ -1,6 +1,6 @@
 # Earmark
 
-Minimal desktop audiobook player (Electron + React 19 + TypeScript). Files in a book become chapters in natural name order; the app resumes at the exact chapter and second.
+Minimal desktop playlist player (Electron + React 19 + TypeScript). Files in a playlist become tracks in natural name order; the app resumes at the exact track and second. UI says "playlist" and "track"; the code and saved data still use `Book` and `chapter` (kept to avoid migrating library.json).
 
 ## Commands
 - `npm install` (also sets up husky hooks)
@@ -13,6 +13,10 @@ Minimal desktop audiobook player (Electron + React 19 + TypeScript). Files in a 
 - `src/renderer/` React UI (built by Vite to `dist/renderer`)
 - `src/shared/types.d.ts` global `Book`, `Library`, `window.api` types used by both sides
 - `src/test/smoke.ts` end-to-end test; `assets/` logo; `docs/` README screenshots
+
+- Link download: `yt:download` IPC in `src/main/main.ts` runs `yt-dlp` (+ ffmpeg) into `userData/downloads/<bookId>/`. Override the binary with `EARMARK_YTDLP`. The smoke test uses a local mp3 URL (no internet); set `YTDLP=/path/to/yt-dlp` if the default one is broken.
+
+- Track order is `Book.files`. Adding files appends new ones in name order; drag reorder rewrites the array. Custom track names live in `Book.names` (the file on disk is never renamed). Repeat and shuffle are per playlist (`repeat`, `shuffle`); shuffle plays each track once per round (`heard` in `App.tsx`).
 
 ## Rules
 - Data: one `library.json` in Electron's userData dir. Store file paths only, never copy audio.
